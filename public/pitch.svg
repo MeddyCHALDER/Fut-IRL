@@ -1,0 +1,38 @@
+<!-- public/pitch.svg -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <defs>
+    <linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#1a7f33"></stop>
+      <stop offset="100%" stop-color="#156d2b"></stop>
+    </linearGradient>
+    <pattern id="mow" width="80" height="80" patternUnits="userSpaceOnUse">
+      <rect width="80" height="40" fill="#187730"></rect>
+      <rect y="40" width="80" height="40" fill="#1b8235"></rect>
+    </pattern>
+  </defs>
+
+  <!-- pelouse -->
+  <rect x="0" y="0" width="1200" height="800" fill="url(#mow)"></rect>
+  <rect x="20" y="20" width="1160" height="760" fill="none" stroke="#fff" stroke-width="6"></rect>
+
+  <!-- ligne médiane -->
+  <line x1="600" y1="20" x2="600" y2="780" stroke="#fff" stroke-width="6"></line>
+  <circle cx="600" cy="400" r="80" fill="none" stroke="#fff" stroke-width="6"></circle>
+  <circle cx="600" cy="400" r="6" fill="#fff"></circle>
+
+  <!-- surface but gauche -->
+  <rect x="20" y="220" width="180" height="360" fill="none" stroke="#fff" stroke-width="6"></rect>
+  <rect x="20" y="300" width="60" height="200" fill="none" stroke="#fff" stroke-width="6"></rect>
+  <circle cx="200" cy="400" r="6" fill="#fff"></circle>
+
+  <!-- surface but droite -->
+  <rect x="1000" y="220" width="180" height="360" fill="none" stroke="#fff" stroke-width="6"></rect>
+  <rect x="1120" y="300" width="60" height="200" fill="none" stroke="#fff" stroke-width="6"></rect>
+  <circle cx="1000" cy="400" r="6" fill="#fff"></circle>
+
+  <!-- quarts de cercle corners -->
+  <path d="M20,20 a20,20 0 0 0 20,20" fill="none" stroke="#fff" stroke-width="6"></path>
+  <path d="M1180,20 a20,20 0 0 1 -20,20" fill="none" stroke="#fff" stroke-width="6"></path>
+  <path d="M20,780 a20,20 0 0 1 20,-20" fill="none" stroke="#fff" stroke-width="6"></path>
+  <path d="M1180,780 a20,20 0 0 0 -20,-20" fill="none" stroke="#fff" stroke-width="6"></path>
+</svg>

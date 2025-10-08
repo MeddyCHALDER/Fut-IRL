@@ -1,0 +1,65 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+provider = "prisma-client-js"
+}
+
+datasource db {
+provider = "sqlite" // dev; swap to postgresql on Vercel
+url = env("DATABASE_URL")
+}
+
+model Player {
+id String @id @default(cuid())
+fullName String
+position String // GK, LB, CB, RB, CDM, CM, CAM, LW, RW, ST
+overall Int
+pac Int
+sho Int
+pas Int
+dri Int
+def Int
+phy Int
+strongFoot String // "Droit" | "Gauche"
+heightCm Int
+club String?
+photoUrl String?
+ownerId String? // reserved for future auth
+createdAt DateTime @default(now())
+// links from A to B (undirected managed in code)
+linksA PlayerLink[] @relation("A")
+linksB PlayerLink[] @relation("B")
+slots TeamSlot[]
+}
+
+model PlayerLink {
+id String @id @default(cuid())
+tag String // "amis" | "même club" | "déjà joué"
+aId String
+bId String
+a Player @relation("A", fields: [aId], references: [id])
+b Player @relation("B", fields: [bId], references: [id])
+}
+
+model Team {
+id String @id @default(cuid())
+name String
+formation String // e.g. "4-3-3"
+isPublic Boolean @default(true)
+coverUrl String?
+createdAt DateTime @default(now())
+slots TeamSlot[]
+}
+
+model TeamSlot {
+  id       String  @id @default(cuid())
+  teamId   String
+  slotKey  String  // e.g. GK, LB, CB1, CB2, RB, LM, CM1, CM2, RM, ST1, ST2
+  playerId String? // optionnel => relation optionnelle
+
+  team   Team    @relation(fields: [teamId], references: [id])
+  player Player? @relation(fields: [playerId], references: [id])
+
+  @@unique([teamId, slotKey])
+}
