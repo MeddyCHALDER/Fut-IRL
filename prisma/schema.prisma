@@ -2,66 +2,276 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-provider = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
+// prisma/schema.prisma
 datasource db {
   provider  = "postgresql"
   url  	    = env("DATABASE_URL")
-  // uncomment next line if you use Prisma <5.10
-  // directUrl = env("DATABASE_URL_UNPOOLED")
+  directUrl = env("DATABASE_URL_UNPOOLED")   // direct (sans PgBouncer)
 }
 
 model Player {
-id String @id @default(cuid())
-fullName String
-position String // GK, LB, CB, RB, CDM, CM, CAM, LW, RW, ST
-overall Int
-pac Int
-sho Int
-pas Int
-dri Int
-def Int
-phy Int
-strongFoot String // "Droit" | "Gauche"
-heightCm Int
-club String?
-photoUrl String?
-ownerId String? // reserved for future auth
-createdAt DateTime @default(now())
-// links from A to B (undirected managed in code)
-linksA PlayerLink[] @relation("A")
-linksB PlayerLink[] @relation("B")
-slots TeamSlot[]
+  id         String  @id @default(cuid())
+  fullName   String
+  position   String // GK, LB, CB, RB, CDM, CM, CAM, LW, RW, ST
+  overall    Int
+  pac        Int
+  sho        Int
+  pas        Int
+  dri        Int
+  def        Int
+  phy        Int
+  strongFoot String // "Droit" | "Gauche"
+  heightCm   Int
+  club       String?
+  photoUrl   String?
+
+  // propriétaire (si tu veux lier un joueur à un user)
+  ownerId String?
+  owner   User?   @relation(fields: [ownerId], references: [id])
+
+  // appartenance à une équipe (effectif/roster)
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  // liens joueurs <-> joueurs
+  linksA PlayerLink[] @relation("A")
+  linksB PlayerLink[] @relation("B")
+
+  // placement sur terrain (slots)
+  slots TeamSlot[]
+
+  // ✅ back-relations vers MatchEvent avec des noms de relation explicites
+  eventsAsScorer   MatchEvent[]       @relation("eventPlayer")
+  eventsAsAssist   MatchEvent[]       @relation("eventAssist")
+  LineupPlayer     LineupPlayer[]
+  PlayerSeasonStat PlayerSeasonStat[]
 }
 
 model PlayerLink {
-id String @id @default(cuid())
-tag String // "amis" | "même club" | "déjà joué"
-aId String
-bId String
-a Player @relation("A", fields: [aId], references: [id])
-b Player @relation("B", fields: [bId], references: [id])
-}
-
-model Team {
-id String @id @default(cuid())
-name String
-formation String // e.g. "4-3-3"
-isPublic Boolean @default(true)
-coverUrl String?
-createdAt DateTime @default(now())
-slots TeamSlot[]
+  id  String @id @default(cuid())
+  tag String // "amis" | "même club" | "déjà joué"
+  aId String
+  bId String
+  a   Player @relation("A", fields: [aId], references: [id])
+  b   Player @relation("B", fields: [bId], references: [id])
 }
 
 model TeamSlot {
+  id      String @id @default(cuid())
+  teamId  String
+  index   Int // index unique par équipe (0..N-1)
+  x       Float? // layout X (0..1)
+  y       Float? // layout Y (0..1)
+  slotKey String // ex: GK, LB, CB1, CB2, RB, LM, CM1, ...
+
+  playerId String? // optionnel (un slot peut être vide)
+  player   Player? @relation(fields: [playerId], references: [id])
+
+  team Team @relation(fields: [teamId], references: [id])
+
+  @@unique([teamId, index]) // un index par slot et par équipe
+}
+
+// --- Auth NextAuth (si pas déjà) ---
+model User {
+  id          String         @id @default(cuid())
+  name        String?
+  email       String?        @unique
+  image       String?
+  role        String         @default("user") // "admin" | "user"
+  players     Player[] // joueurs créés/possédés par l'user
+  memberships LeagueMember[]
+  teamsOwned  Team[] // équipes dont il est owner
+  createdAt   DateTime       @default(now())
+  League      League[]
+}
+
+// --- Ligues & saisons ---
+model League {
+  id          String         @id @default(cuid())
+  name        String
+  description String?
+  logoUrl     String?
+  isPrivate   Boolean        @default(true)
+  createdById String
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  members     LeagueMember[]
+  seasons     Season[]
+  teams       LeagueTeam[] // liaison ligue<->équipe
+  createdAt   DateTime       @default(now())
+}
+
+model LeagueMember {
+  id       String @id @default(cuid())
+  userId   String
+  leagueId String
+  role     String // "owner" | "manager" | "coach" | "member"
+  user     User   @relation(fields: [userId], references: [id])
+  league   League @relation(fields: [leagueId], references: [id])
+
+  @@unique([userId, leagueId])
+}
+
+model Season {
+  id               String             @id @default(cuid())
+  leagueId         String
+  name             String // "2025-2026"
+  startDate        DateTime
+  endDate          DateTime
+  isActive         Boolean            @default(true)
+  league           League             @relation(fields: [leagueId], references: [id])
+  fixtures         Fixture[]
+  tables           Standing[] // classements par équipe
+  PlayerSeasonStat PlayerSeasonStat[]
+}
+
+model Team {
   id       String  @id @default(cuid())
+  name     String
+  isPublic Boolean @default(true)
+  coverUrl String? // image de couverture (terrain, bannière)
+  logoUrl  String? // logo d'équipe
+
+  // propriétaire
+  ownerId String?
+  owner   User?   @relation(fields: [ownerId], references: [id])
+
+  // Formation flexible
+  formationName String? // "5v5" | "7v7" | "4-3-3" | "custom"
+  formationSize Int     @default(11) // nb de joueurs sur le terrain
+
+  // Relations
+  players Player[] // effectif (via Player.teamId)
+  slots   TeamSlot[] // emplacements/positions sur le terrain
+
+  createdAt  DateTime     @default(now())
+  LeagueTeam LeagueTeam[]
+}
+
+// association équipe à une ligue (car une équipe peut jouer dans une ligue)
+model LeagueTeam {
+  id       String @id @default(cuid())
+  leagueId String
   teamId   String
-  slotKey  String  // e.g. GK, LB, CB1, CB2, RB, LM, CM1, CM2, RM, ST1, ST2
-  playerId String? // optionnel => relation optionnelle
 
-  team   Team    @relation(fields: [teamId], references: [id])
-  player Player? @relation(fields: [playerId], references: [id])
+  league League @relation(fields: [leagueId], references: [id])
+  team   Team   @relation(fields: [teamId], references: [id])
 
-  @@unique([teamId, slotKey])
+  // ✅ relations distinctes pour les matches à domicile / extérieur
+  homeFixtures Fixture[]    @relation("homeTeam")
+  awayFixtures Fixture[]    @relation("awayTeam")
+  Lineup       Lineup[]
+  MatchEvent   MatchEvent[]
+  Standing     Standing[]
+
+  @@unique([leagueId, teamId])
+}
+
+// --- Calendrier & matchs ---
+model Fixture {
+  id        String   @id @default(cuid())
+  seasonId  String
+  matchDate DateTime
+  location  String?
+  homeId    String
+  awayId    String
+  status    String   @default("scheduled") // scheduled|played|cancelled|locked
+
+  season Season @relation(fields: [seasonId], references: [id])
+
+  // ✅ noms de relation alignés avec LeagueTeam
+  home LeagueTeam @relation("homeTeam", fields: [homeId], references: [id])
+  away LeagueTeam @relation("awayTeam", fields: [awayId], references: [id])
+
+  sheet MatchSheet?
+}
+
+model MatchSheet {
+  id        String       @id @default(cuid())
+  fixtureId String       @unique
+  homeScore Int          @default(0)
+  awayScore Int          @default(0)
+  events    MatchEvent[]
+  lineups   Lineup[] // compositions & remplaçants
+  isLocked  Boolean      @default(false) // verrouiller après X heures
+  fixture   Fixture      @relation(fields: [fixtureId], references: [id])
+}
+
+model Lineup {
+  id      String         @id @default(cuid())
+  sheetId String
+  teamId  String
+  type    String         @default("starting") // starting|bench
+  players LineupPlayer[]
+  sheet   MatchSheet     @relation(fields: [sheetId], references: [id])
+  team    LeagueTeam     @relation(fields: [teamId], references: [id])
+}
+
+model LineupPlayer {
+  id        String  @id @default(cuid())
+  lineupId  String
+  playerId  String
+  position  String // GK, LB, ...
+  isCaptain Boolean @default(false)
+  lineup    Lineup  @relation(fields: [lineupId], references: [id])
+  player    Player  @relation(fields: [playerId], references: [id])
+}
+
+model MatchEvent {
+  id       String  @id @default(cuid())
+  sheetId  String
+  minute   Int
+  type     String // goal|assist|yellow|red|sub_in|sub_out
+  teamId   String
+  playerId String?
+  assistId String?
+  notes    String?
+
+  sheet MatchSheet @relation(fields: [sheetId], references: [id])
+  team  LeagueTeam @relation(fields: [teamId], references: [id])
+
+  // ✅ relations nommées pour lever toute ambiguïté côté Player
+  player Player? @relation("eventPlayer", fields: [playerId], references: [id])
+  assist Player? @relation("eventAssist", fields: [assistId], references: [id])
+}
+
+// --- Classement & stats agrégées ---
+model Standing {
+  id           String     @id @default(cuid())
+  seasonId     String
+  leagueTeamId String
+  played       Int        @default(0)
+  wins         Int        @default(0)
+  draws        Int        @default(0)
+  losses       Int        @default(0)
+  goalsFor     Int        @default(0)
+  goalsAgainst Int        @default(0)
+  goalDiff     Int        @default(0)
+  points       Int        @default(0)
+  streak       String? // "W2", "L1", etc.
+  season       Season     @relation(fields: [seasonId], references: [id])
+  team         LeagueTeam @relation(fields: [leagueTeamId], references: [id])
+
+  @@unique([seasonId, leagueTeamId])
+}
+
+// Stats cumulées par joueur et saison
+model PlayerSeasonStat {
+  id       String @id @default(cuid())
+  seasonId String
+  playerId String
+  minutes  Int    @default(0)
+  goals    Int    @default(0)
+  assists  Int    @default(0)
+  yellow   Int    @default(0)
+  red      Int    @default(0)
+  season   Season @relation(fields: [seasonId], references: [id])
+  player   Player @relation(fields: [playerId], references: [id])
+
+  @@unique([seasonId, playerId])
 }
